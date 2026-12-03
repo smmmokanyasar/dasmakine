@@ -21,8 +21,10 @@
   var setMenu = function (open) {
     burger.setAttribute('aria-expanded', String(open));
     burger.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç');
+    if (open) nav.style.top = Math.max(0, header.getBoundingClientRect().bottom) + 'px';
     nav.classList.toggle('open', open);
-    document.body.style.overflow = open ? 'hidden' : '';
+    header.classList.toggle('menu-open', open);
+    document.documentElement.style.overflow = open ? 'hidden' : '';
   };
   burger.addEventListener('click', function () { setMenu(burger.getAttribute('aria-expanded') !== 'true'); });
   $$('a', nav).forEach(function (a) { a.addEventListener('click', function () { setMenu(false); }); });
@@ -86,10 +88,28 @@
     b.innerHTML = c[1].replace('&', '&amp;') + ' <span class="cnt">' + n + '</span>';
     ptabs.appendChild(b);
   });
-  tablist(ptabs, function (tab) {
-    var k = tab.dataset.k;
-    pcards.forEach(function (p) { p.hidden = !(k === 'all' || p.dataset.k === k); });
+  /* Mobilde "Tümü" sekmesinde ilk 8 parça; gerisi butonla açılır */
+  var mq = matchMedia('(max-width:760px)'), LIMIT = 8, expanded = false, curK = 'all';
+  var pmoreWrap = $('#pmoreWrap'), pmore = $('#pmore');
+  function renderParts() {
+    var shown = 0, limited = mq.matches && curK === 'all' && !expanded;
+    pcards.forEach(function (p) {
+      var match = curK === 'all' || p.dataset.k === curK;
+      p.hidden = !match || (limited && shown >= LIMIT);
+      if (match) shown++;
+    });
+    if (pmoreWrap) {
+      pmoreWrap.hidden = !limited || pcards.length <= LIMIT;
+      pmore.firstChild.nodeValue = 'Tüm parçaları göster (+' + (pcards.length - LIMIT) + ') ';
+    }
+  }
+  if (pmore) pmore.addEventListener('click', function () {
+    expanded = true; renderParts();
+    var nxt = pcards[LIMIT]; if (nxt) { var a = $('a', nxt); if (a) a.focus({ preventScroll: true }); }
   });
+  if (mq.addEventListener) mq.addEventListener('change', renderParts);
+  tablist(ptabs, function (tab) { curK = tab.dataset.k; renderParts(); });
+  renderParts();
 
   /* Makine detay modalı */
   var modal = $('#modal'), mImg = $('#modalImg'), mThumbs = $('#modalThumbs'), mBody = $('#modalBody'), mWa = $('#modalWa'), lastBtn = null, current = '';
